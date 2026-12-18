@@ -109,6 +109,20 @@
   .zip-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
   .zip-head .zip-quick{display:none;gap:6px;}
   .zip-head .zip-quick button{font-size:11px;padding:4px 8px;}
+  .zip-drop{position:relative;}
+  .zip-drop summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    min-width:170px;min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;
+    background:var(--card);color:var(--text);font-size:14px;}
+  .zip-drop summary::-webkit-details-marker{display:none;}
+  .zip-drop summary::after{content:"";width:7px;height:7px;flex-shrink:0;border-right:1.5px solid var(--text-dim);
+    border-bottom:1.5px solid var(--text-dim);transform:rotate(45deg) translateY(-2px);}
+  .zip-drop[open] summary{border-color:var(--accent);}
+  .zip-drop[open] summary::after{transform:rotate(-135deg) translateY(-2px);}
+  .zip-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:20;background:var(--card);border:1px solid var(--border);
+    border-radius:12px;padding:12px;width:min(560px,calc(100vw - 40px));}
+  .zip-panel .zip-head{margin-bottom:10px;align-items:center;}
+  .zip-panel .zip-head .zip-quick{display:flex;}
+  .zip-panel .zip-toggles{margin-top:0;}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:20px;}
   .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;position:relative;display:flex;flex-direction:column;gap:8px;}
@@ -373,6 +387,8 @@
     .zip-toggle{font-size:12px;padding:11px 9px;flex:1 1 auto;min-width:0;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;}
     .zip-toggle .zip-name{display:none;}
     .zip-head .zip-quick{display:flex;}
+    .zip-drop summary{width:100%;}
+    .zip-panel{width:calc(100vw - 28px);}
 
     .grid{grid-template-columns:1fr;gap:10px;margin-top:16px;}
     .card{padding:12px;gap:7px;}
@@ -472,17 +488,22 @@
         <option value="price_desc">Price (high to low)</option>
       </select>
     </div>
-  </div>
-
-  <div class="control-group" style="margin-top:14px;" id="zipSection">
-    <div class="zip-head">
+    <div class="control-group" id="zipSection">
       <div class="gl">ZIP codes</div>
-      <div class="zip-quick">
-        <button id="zipAllBtn">All</button>
-        <button id="zipNoneBtn">None</button>
-      </div>
+      <details class="zip-drop">
+        <summary aria-label="Choose which ZIP codes to show"><span class="zip-count">All</span></summary>
+        <div class="zip-panel">
+          <div class="zip-head">
+            <div class="gl">Show these ZIP codes</div>
+            <div class="zip-quick">
+              <button id="zipAllBtn">All</button>
+              <button id="zipNoneBtn">None</button>
+            </div>
+          </div>
+          <div class="zip-toggles" id="zipToggles"></div>
+        </div>
+      </details>
     </div>
-    <div class="zip-toggles" id="zipToggles"></div>
   </div>
 
   <div id="content">
@@ -528,17 +549,22 @@
         <option value="price_desc">Price (high to low)</option>
       </select>
     </div>
-  </div>
-
-  <div class="control-group" style="margin-top:14px;" id="flZipSection">
-    <div class="zip-head">
+    <div class="control-group" id="flZipSection">
       <div class="gl">ZIP codes</div>
-      <div class="zip-quick">
-        <button id="flZipAllBtn">All</button>
-        <button id="flZipNoneBtn">None</button>
-      </div>
+      <details class="zip-drop">
+        <summary aria-label="Choose which ZIP codes to show"><span class="zip-count">All</span></summary>
+        <div class="zip-panel">
+          <div class="zip-head">
+            <div class="gl">Show these ZIP codes</div>
+            <div class="zip-quick">
+              <button id="flZipAllBtn">All</button>
+              <button id="flZipNoneBtn">None</button>
+            </div>
+          </div>
+          <div class="zip-toggles" id="flZipToggles"></div>
+        </div>
+      </details>
     </div>
-    <div class="zip-toggles" id="flZipToggles"></div>
   </div>
 
   <div id="flContent">
@@ -584,17 +610,22 @@
         <option value="price_desc">Price (high to low)</option>
       </select>
     </div>
-  </div>
-
-  <div class="control-group" style="margin-top:14px;" id="ncZipSection">
-    <div class="zip-head">
+    <div class="control-group" id="ncZipSection">
       <div class="gl">ZIP codes</div>
-      <div class="zip-quick">
-        <button id="ncZipAllBtn">All</button>
-        <button id="ncZipNoneBtn">None</button>
-      </div>
+      <details class="zip-drop">
+        <summary aria-label="Choose which ZIP codes to show"><span class="zip-count">All</span></summary>
+        <div class="zip-panel">
+          <div class="zip-head">
+            <div class="gl">Show these ZIP codes</div>
+            <div class="zip-quick">
+              <button id="ncZipAllBtn">All</button>
+              <button id="ncZipNoneBtn">None</button>
+            </div>
+          </div>
+          <div class="zip-toggles" id="ncZipToggles"></div>
+        </div>
+      </details>
     </div>
-    <div class="zip-toggles" id="ncZipToggles"></div>
   </div>
 
   <div id="ncContent">
@@ -1731,6 +1762,12 @@
     const zips = zipsInUse(tab);
     ctx.zipSection.style.display = zips.length ? "flex" : "none";
     const hz = ctx.getHiddenZips();
+    const updateZipCount = () => {
+      const shown = zips.filter(z => !ctx.getHiddenZips().has(z)).length;
+      const el = ctx.zipSection.querySelector(".zip-count");
+      if (el) el.textContent = shown === zips.length ? `All (${zips.length})` : (shown === 0 ? "None" : `${shown} of ${zips.length}`);
+    };
+    updateZipCount();
     zips.forEach(zip => {
       const meta = ctx.market === "indy" ? ZIP_MAP[zip] : null;
       const btn = document.createElement("button");
@@ -1742,6 +1779,7 @@
         if (set.has(zip)) set.delete(zip); else set.add(zip);
         saveSet(ctx.hiddenZipsKey, set);
         btn.classList.toggle("active");
+        updateZipCount();
         render(tab);
       });
       ctx.zipTogglesEl.appendChild(btn);
@@ -1824,9 +1862,22 @@
     syncViewToggle();
     render("properties"); render("florida"); render("newconstruction");
   });
-  // Close an open "..." menu when you click anywhere else.
+  // Keep an opened ZIP panel on screen: slide it left if it would run off the right edge.
+  document.querySelectorAll(".zip-drop").forEach(d => d.addEventListener("toggle", () => {
+    const panel = d.querySelector(".zip-panel");
+    panel.style.left = "0px";
+    if (!d.open) return;
+    const r = panel.getBoundingClientRect();
+    const shift = Math.min(0, window.innerWidth - 12 - r.right) + Math.max(0, 12 - r.left);
+    panel.style.left = shift + "px";
+  }));
+  // Escape closes any open "..." menu or ZIP dropdown.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".b-more[open], .zip-drop[open]").forEach(d => d.removeAttribute("open"));
+  });
+  // Close an open "..." menu or ZIP dropdown when you click anywhere else.
   document.addEventListener("click", (e) => {
-    document.querySelectorAll(".b-more[open]").forEach(d => { if (!d.contains(e.target)) d.removeAttribute("open"); });
+    document.querySelectorAll(".b-more[open], .zip-drop[open]").forEach(d => { if (!d.contains(e.target)) d.removeAttribute("open"); });
   });
 
   // ---------- Property ZIP field (shared by form) ----------
