@@ -123,6 +123,11 @@
   .zip-panel .zip-head{margin-bottom:10px;align-items:center;}
   .zip-panel .zip-head .zip-quick{display:flex;}
   .zip-panel .zip-toggles{margin-top:0;}
+  .zip-search{width:100%;padding:9px 10px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;}
+  .zip-search:focus{outline:none;border-color:var(--accent);}
+  .zip-msg{font-size:12px;color:var(--text-dim);min-height:16px;margin-bottom:8px;}
+  .zip-toggle[hidden]{display:none;}
+  @media (max-width:640px){.zip-search{font-size:16px;padding:11px 10px;}}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:20px;}
   .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;position:relative;display:flex;flex-direction:column;gap:8px;}
@@ -1784,8 +1789,64 @@
         updateZipCount();
         render(tab);
       });
+      btn.dataset.zip = zip;
       ctx.zipTogglesEl.appendChild(btn);
     });
+
+    // Type-a-ZIP box: narrows the chips as you type; Enter shows only that ZIP.
+    let search = ctx.zipSection.querySelector(".zip-search");
+    if (!search) {
+      search = document.createElement("input");
+      search.type = "text";
+      search.className = "zip-search";
+      search.inputMode = "numeric";
+      search.maxLength = 5;
+      search.autocomplete = "off";
+      search.placeholder = "Type a ZIP, e.g. 46219";
+      search.setAttribute("aria-label", "Type a ZIP code");
+      const msg = document.createElement("div");
+      msg.className = "zip-msg";
+      msg.setAttribute("aria-live", "polite");
+      ctx.zipTogglesEl.parentNode.insertBefore(search, ctx.zipTogglesEl);
+      ctx.zipTogglesEl.parentNode.insertBefore(msg, ctx.zipTogglesEl);
+      search.addEventListener("input", () => {
+        const clean = search.value.replace(/\D/g, "");
+        if (clean !== search.value) search.value = clean;
+        applyZipSearch(tab);
+      });
+      search.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const q = search.value;
+        const all = zipsInUse(tab);
+        const matches = all.filter(z => z.includes(q));
+        if (!q || matches.length !== 1) return;
+        ctx.setHiddenZips(new Set(all.filter(z => z !== matches[0])));
+        saveSet(ctx.hiddenZipsKey, ctx.getHiddenZips());
+        search.value = "";
+        buildZipToggles(tab);
+        render(tab);
+      });
+    }
+    applyZipSearch(tab);
+  }
+  function applyZipSearch(tab){
+    const ctx = tabCtx(tab);
+    const search = ctx.zipSection.querySelector(".zip-search");
+    const msg = ctx.zipSection.querySelector(".zip-msg");
+    if (!search || !msg) return;
+    const q = search.value;
+    let visible = [];
+    ctx.zipTogglesEl.querySelectorAll(".zip-toggle").forEach(b => {
+      const show = !q || b.dataset.zip.includes(q);
+      b.hidden = !show;
+      if (show) visible.push(b.dataset.zip);
+    });
+    if (!q) msg.textContent = "";
+    else if (visible.length === 1) msg.textContent = `Press Enter to show only ${visible[0]}.`;
+    else if (visible.length > 1) msg.textContent = `${visible.length} ZIPs match. Keep typing to narrow it down.`;
+    else if (q.length === 5) msg.textContent = `No properties in ${q} yet. It will show up here once you add one.`;
+    else msg.textContent = "No ZIPs match.";
   }
   function wireZipQuickButtons(tab, allBtnId, noneBtnId){
     const ctx = tabCtx(tab);
