@@ -192,7 +192,7 @@
   .card-actions a, .card-actions button{flex:1;text-align:center;text-decoration:none;font-size:12px;padding:8px 10px;}
   .card-actions a{color:var(--text);}
   .save-btn.saved{background:var(--yellow-bg);border-color:var(--yellow-bd);color:var(--yellow-fg);}
-  .reviewed-btn.on{background:var(--blue-bg);border-color:var(--accent);color:var(--blue-fg);}
+  .reviewed-btn.on, .status-btn.on{background:var(--blue-bg);border-color:var(--accent);color:var(--blue-fg);}
   .delete-btn{flex:0 0 auto !important;color:var(--neg);}
   .delete-btn:hover{background:var(--red-bg);border-color:var(--red-bd);}
 
@@ -303,7 +303,7 @@
   .board-tabs button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;}
   .board-tabs .ct, .board-head .ct{font-size:12px;font-weight:500;color:var(--text-dim);}
   .board-tabs button.active .ct{color:var(--blue-fg);}
-  .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px;align-items:start;}
+  .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:20px;align-items:start;}
   .board-col{background:var(--bg-alt);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0;}
   .board-col.drop{border-color:var(--accent);background:var(--blue-bg);}
   .board-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px;font-size:14px;font-weight:500;}
@@ -348,6 +348,7 @@
     .board[data-active="new"] .board-col[data-col="new"],
     .board[data-active="shortlist"] .board-col[data-col="shortlist"],
     .board[data-active="passed"] .board-col[data-col="passed"],
+    .board[data-active="pending"] .board-col[data-col="pending"],
     .board[data-active="sold"] .board-col[data-col="sold"]{display:flex;}
     .bcard{cursor:default;}
   }
@@ -1105,7 +1106,8 @@
     { key: "new",       label: "New",       empty: "Nothing new to review." },
     { key: "shortlist", label: "Shortlist", empty: "Shortlist a property to keep it here." },
     { key: "passed",    label: "Reviewed",  empty: "Properties you have reviewed show up here." },
-    { key: "sold",      label: "Sold",      empty: "Properties that sold show up here, at the price they sold for." },
+    { key: "pending",   label: "Pending",   empty: "Properties that are under contract show up here." },
+    { key: "sold",      label: "Sold",      empty:"Properties that sold show up here, at the price they sold for." },
   ];
   const BOARD_LIMIT = 10;
 
@@ -2973,7 +2975,7 @@
   // A property's stage. Older properties have no stage: saved ones start in
   // Shortlist, everything else in New. "saved" stays in step with Shortlist.
   function propertyStatus(p){
-    if (p.status === "new" || p.status === "shortlist" || p.status === "passed" || p.status === "sold") return p.status;
+    if (p.status === "new" || p.status === "shortlist" || p.status === "passed" || p.status === "pending" || p.status === "sold") return p.status;
     return p.saved ? "shortlist" : "new";
   }
   function setPropertyStatus(id, status){
@@ -2988,7 +2990,7 @@
     const t = String(p.neighborhood || "").toLowerCase();
     const tags = [];
     if (p.status === "sold") tags.push("Sold");
-    if (/pending/.test(t)) tags.push("Pending");
+    if (p.status === "pending" || (p.status !== "sold" && /pending/.test(t))) tags.push("Pending");
     if (/auction/.test(t)) tags.push("Auction");
     if ((p.downPaymentOverride !== null && p.downPaymentOverride !== undefined) || Object.keys(p.assumptionOverrides || {}).length > 0) tags.push("Customized");
     return tags;
@@ -3001,6 +3003,7 @@
     const moves = col === "new" ? move("shortlist", "Shortlist") + move("passed", "Reviewed")
       : col === "shortlist" ? move("passed", "Reviewed") + move("new", "Back to New")
       : col === "sold" ? move("passed", "Back to Reviewed")
+      : col === "pending" ? move("new", "Back to New")
       : move("new", "Restore");
     const tags = boardTags(p);
     return `
@@ -3033,7 +3036,7 @@
       </div>`;
   }
   function renderBoard(ctx, tab, list){
-    const groups = { new: [], shortlist: [], passed: [], sold: [] };
+    const groups = { new: [], shortlist: [], passed: [], pending: [], sold: [] };
     list.forEach(x => groups[propertyStatus(x.p)].push(x));
     const tabsHtml = BOARD_COLS.map(c => `<button type="button" role="tab" data-col="${c.key}" aria-selected="${boardActiveCol === c.key}" class="${boardActiveCol === c.key ? "active" : ""}">${c.label} <span class="ct">${groups[c.key].length}</span></button>`).join("");
     const colsHtml = BOARD_COLS.map(c => {
@@ -3175,8 +3178,10 @@
         <div class="card-actions">
           <button class="details-btn" data-id="${escapeHtml(p.id)}">Details</button>
           <button class="save-btn ${p.saved ? 'saved' : ''}" data-id="${escapeHtml(p.id)}">${p.saved ? '★ Saved' : '☆ Save'}</button>
-          <button class="reviewed-btn ${propertyStatus(p) === 'passed' ? 'on' : ''}" data-id="${escapeHtml(p.id)}" title="${propertyStatus(p) === 'passed' ? 'Reviewed. Click to move it back to New' : 'Move to Reviewed'}">${propertyStatus(p) === 'passed' ? '✓ Reviewed' : 'Reviewed'}</button>
           <a href="https://www.zillow.com/homes/${q}_rb/" target="_blank" rel="noopener">Zillow</a>
+        </div>
+        <div class="card-actions">
+          ${[["passed", "Reviewed", "reviewed-btn"], ["pending", "Pending", "status-btn"], ["sold", "Sold", "status-btn"]].map(([st, label, cls]) => `<button class="${cls} ${propertyStatus(p) === st ? 'on' : ''}" data-status="${st}" data-id="${escapeHtml(p.id)}" title="${propertyStatus(p) === st ? label + '. Click to undo' : 'Move to ' + label}">${propertyStatus(p) === st ? '✓ ' : ''}${label}</button>`).join("")}
         </div>
         <div class="card-actions">
           <button class="edit-btn" data-id="${escapeHtml(p.id)}">Edit</button>
@@ -3192,10 +3197,14 @@
         if (p) setPropertyStatus(p.id, p.saved ? "new" : "shortlist");
       });
     });
-    grid.querySelectorAll(".reviewed-btn").forEach(btn => {
+    // Reviewed / Pending / Sold: click to move the property there, click again to undo.
+    // Undo goes back to New, except Sold, which goes back to Reviewed.
+    grid.querySelectorAll(".reviewed-btn, .status-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const p = properties.find(x => x.id === btn.dataset.id);
-        if (p) setPropertyStatus(p.id, propertyStatus(p) === "passed" ? "new" : "passed");
+        if (!p) return;
+        const to = btn.dataset.status;
+        setPropertyStatus(p.id, propertyStatus(p) === to ? (to === "sold" ? "passed" : "new") : to);
       });
     });
     grid.querySelectorAll(".details-btn").forEach(btn => {
