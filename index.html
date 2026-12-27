@@ -102,6 +102,7 @@
   .control-group .gl{font-size:12px;color:var(--text-dim);}
   .btn-row{display:flex;gap:6px;flex-wrap:wrap;}
   select{padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;}
+  input[type=search]{padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;width:200px;}
 
   .zip-toggles{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;}
   .zip-toggle{font-size:12px;padding:6px 10px;}
@@ -389,6 +390,7 @@
     .btn-row::-webkit-scrollbar{display:none;}
     .filter-btn{flex:0 0 auto;padding:11px 13px;min-height:44px;}
     select{width:100%;}
+    input[type=search]{width:100%;min-height:44px;font-size:16px;}
 
     .zip-toggles{gap:5px;margin-top:10px;}
     .zip-toggle{font-size:12px;padding:11px 9px;flex:1 1 auto;min-width:0;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;}
@@ -475,6 +477,10 @@
 
   <div class="controls">
     <div class="control-group">
+      <div class="gl">Search</div>
+      <input type="search" id="searchInput" placeholder="Address, city, or ZIP&hellip;">
+    </div>
+    <div class="control-group">
       <div class="gl">Filter</div>
       <div class="btn-row" id="filterRow">
         <button class="filter-btn active" data-filter="all">All</button>
@@ -536,6 +542,10 @@
 
   <div class="controls">
     <div class="control-group">
+      <div class="gl">Search</div>
+      <input type="search" id="flSearchInput" placeholder="Address, city, or ZIP&hellip;">
+    </div>
+    <div class="control-group">
       <div class="gl">Filter</div>
       <div class="btn-row" id="flFilterRow">
         <button class="filter-btn active" data-filter="all">All</button>
@@ -596,6 +606,10 @@
   </div>
 
   <div class="controls">
+    <div class="control-group">
+      <div class="gl">Search</div>
+      <input type="search" id="ncSearchInput" placeholder="Address, city, or ZIP&hellip;">
+    </div>
     <div class="control-group">
       <div class="gl">Filter</div>
       <div class="btn-row" id="ncFilterRow">
@@ -1130,10 +1144,13 @@
   const boardExpanded = new Set();        // "tab:column" keys the user expanded with "Show all"
   let currentFilter = "all";
   let currentSort = "newest";
+  let currentSearch = "";
   let flCurrentFilter = "all";
   let flCurrentSort = "newest";
+  let flCurrentSearch = "";
   let ncCurrentFilter = "all";
   let ncCurrentSort = "newest";
+  let ncCurrentSearch = "";
   let editingId = null;
   let activeTab = "properties"; // "properties" (indy) | "florida" | "notes"
 
@@ -1378,6 +1395,7 @@
   const zipTogglesEl = document.getElementById("zipToggles");
   const zipSection = document.getElementById("zipSection");
   const sortSelect = document.getElementById("sortSelect");
+  const searchInput = document.getElementById("searchInput");
   const addPropertyBtn = document.getElementById("addPropertyBtn");
   const emptyAddBtn = document.getElementById("emptyAddBtn");
   const assumptionsBtn = document.getElementById("assumptionsBtn");
@@ -1386,12 +1404,14 @@
   const flZipTogglesEl = document.getElementById("flZipToggles");
   const flZipSection = document.getElementById("flZipSection");
   const flSortSelect = document.getElementById("flSortSelect");
+  const flSearchInput = document.getElementById("flSearchInput");
   const flEmptyAddBtn = document.getElementById("flEmptyAddBtn");
 
   const ncContent = document.getElementById("ncContent");
   const ncZipTogglesEl = document.getElementById("ncZipToggles");
   const ncZipSection = document.getElementById("ncZipSection");
   const ncSortSelect = document.getElementById("ncSortSelect");
+  const ncSearchInput = document.getElementById("ncSearchInput");
   const ncEmptyAddBtn = document.getElementById("ncEmptyAddBtn");
 
   // Per-tab context: which DOM elements, market, and filter/sort/hiddenZips
@@ -1403,9 +1423,10 @@
     if (tab === "florida") {
       return {
         market: "fl", content: flContent, zipTogglesEl: flZipTogglesEl, zipSection: flZipSection,
-        sortSelect: flSortSelect,
+        sortSelect: flSortSelect, searchInput: flSearchInput,
         getFilter: () => flCurrentFilter, setFilter: (v) => { flCurrentFilter = v; },
         getSort: () => flCurrentSort, setSort: (v) => { flCurrentSort = v; },
+        getSearch: () => flCurrentSearch, setSearch: (v) => { flCurrentSearch = v; },
         getHiddenZips: () => flHiddenZips, setHiddenZips: (s) => { flHiddenZips = s; },
         hiddenZipsKey: LS.flHiddenZips,
         statTotal: "flStatTotal", statStrong: "flStatStrong", statAvgCF: "flStatAvgCF", statAvgSimple: "flStatAvgSimple", statAvgCoC: "flStatAvgCoC", statSaved: "flStatSaved",
@@ -1415,9 +1436,10 @@
     if (tab === "newconstruction") {
       return {
         market: "nc", content: ncContent, zipTogglesEl: ncZipTogglesEl, zipSection: ncZipSection,
-        sortSelect: ncSortSelect,
+        sortSelect: ncSortSelect, searchInput: ncSearchInput,
         getFilter: () => ncCurrentFilter, setFilter: (v) => { ncCurrentFilter = v; },
         getSort: () => ncCurrentSort, setSort: (v) => { ncCurrentSort = v; },
+        getSearch: () => ncCurrentSearch, setSearch: (v) => { ncCurrentSearch = v; },
         getHiddenZips: () => ncHiddenZips, setHiddenZips: (s) => { ncHiddenZips = s; },
         hiddenZipsKey: LS.ncHiddenZips,
         statTotal: "ncStatTotal", statStrong: "ncStatStrong", statAvgCF: "ncStatAvgCF", statAvgSimple: "ncStatAvgSimple", statAvgCoC: "ncStatAvgCoC", statSaved: "ncStatSaved",
@@ -1426,9 +1448,10 @@
     }
     return {
       market: "indy", content: content, zipTogglesEl: zipTogglesEl, zipSection: zipSection,
-      sortSelect: sortSelect,
+      sortSelect: sortSelect, searchInput: searchInput,
       getFilter: () => currentFilter, setFilter: (v) => { currentFilter = v; },
       getSort: () => currentSort, setSort: (v) => { currentSort = v; },
+      getSearch: () => currentSearch, setSearch: (v) => { currentSearch = v; },
       getHiddenZips: () => hiddenZips, setHiddenZips: (s) => { hiddenZips = s; },
       hiddenZipsKey: LS.hiddenZips,
       statTotal: "statTotal", statStrong: "statStrong", statAvgCF: "statAvgCF", statAvgSimple: "statAvgSimple", statAvgCoC: "statAvgCoC", statSaved: "statSaved",
@@ -1886,6 +1909,11 @@
   function wireFilterAndSort(tab){
     const ctx = tabCtx(tab);
     ctx.sortSelect.addEventListener("change", () => { ctx.setSort(ctx.sortSelect.value); render(tab); });
+    let searchDebounce = null;
+    ctx.searchInput.addEventListener("input", () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => { ctx.setSearch(ctx.searchInput.value); render(tab); }, 150);
+    });
     document.getElementById(ctx.filterRowId).addEventListener("click", (e) => {
       const btn = e.target.closest(".filter-btn");
       if (!btn) return;
@@ -2860,13 +2888,18 @@
     const ctx = tabCtx(tab);
     const filter = ctx.getFilter();
     const hz = ctx.getHiddenZips();
+    const search = ctx.getSearch().trim().toLowerCase();
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
     return properties.filter(p => {
       if (propertyMarket(p) !== ctx.market) return false;
       if (hz.has(p.zip)) return false;
+      if (search) {
+        const haystack = [p.address, p.city, p.zip, p.neighborhood].filter(Boolean).join(" ").toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
       const d = computeDeal(p, assumptionsForMarket(ctx.market));
       if (filter === "strong" && d.verdictKey !== "strong") return false;
-      if (filter === "worth" && d.verdictKey !== "worth") return false;
+      if (filter === "worth" && d.simpleCashFlow <= 100) return false;
       if (filter === "saved" && !p.saved) return false;
       if (filter === "new" && p.createdAt < oneDayAgo) return false;
       return true;
