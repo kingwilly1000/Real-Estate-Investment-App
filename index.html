@@ -192,6 +192,7 @@
   .card-actions a, .card-actions button{flex:1;text-align:center;text-decoration:none;font-size:12px;padding:8px 10px;}
   .card-actions a{color:var(--text);}
   .save-btn.saved{background:var(--yellow-bg);border-color:var(--yellow-bd);color:var(--yellow-fg);}
+  .reviewed-btn.on{background:var(--blue-bg);border-color:var(--accent);color:var(--blue-fg);}
   .delete-btn{flex:0 0 auto !important;color:var(--neg);}
   .delete-btn:hover{background:var(--red-bg);border-color:var(--red-bd);}
 
@@ -3174,6 +3175,7 @@
         <div class="card-actions">
           <button class="details-btn" data-id="${escapeHtml(p.id)}">Details</button>
           <button class="save-btn ${p.saved ? 'saved' : ''}" data-id="${escapeHtml(p.id)}">${p.saved ? '★ Saved' : '☆ Save'}</button>
+          <button class="reviewed-btn ${propertyStatus(p) === 'passed' ? 'on' : ''}" data-id="${escapeHtml(p.id)}" title="${propertyStatus(p) === 'passed' ? 'Reviewed. Click to move it back to New' : 'Move to Reviewed'}">${propertyStatus(p) === 'passed' ? '✓ Reviewed' : 'Reviewed'}</button>
           <a href="https://www.zillow.com/homes/${q}_rb/" target="_blank" rel="noopener">Zillow</a>
         </div>
         <div class="card-actions">
@@ -3188,6 +3190,12 @@
       btn.addEventListener("click", () => {
         const p = properties.find(x => x.id === btn.dataset.id);
         if (p) setPropertyStatus(p.id, p.saved ? "new" : "shortlist");
+      });
+    });
+    grid.querySelectorAll(".reviewed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = properties.find(x => x.id === btn.dataset.id);
+        if (p) setPropertyStatus(p.id, propertyStatus(p) === "passed" ? "new" : "passed");
       });
     });
     grid.querySelectorAll(".details-btn").forEach(btn => {
