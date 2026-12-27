@@ -302,7 +302,7 @@
   .board-tabs button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;}
   .board-tabs .ct, .board-head .ct{font-size:12px;font-weight:500;color:var(--text-dim);}
   .board-tabs button.active .ct{color:var(--blue-fg);}
-  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px;align-items:start;}
+  .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px;align-items:start;}
   .board-col{background:var(--bg-alt);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0;}
   .board-col.drop{border-color:var(--accent);background:var(--blue-bg);}
   .board-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px;font-size:14px;font-weight:500;}
@@ -346,7 +346,8 @@
     .board-col{display:none;}
     .board[data-active="new"] .board-col[data-col="new"],
     .board[data-active="shortlist"] .board-col[data-col="shortlist"],
-    .board[data-active="passed"] .board-col[data-col="passed"]{display:flex;}
+    .board[data-active="passed"] .board-col[data-col="passed"],
+    .board[data-active="sold"] .board-col[data-col="sold"]{display:flex;}
     .bcard{cursor:default;}
   }
 
@@ -1103,6 +1104,7 @@
     { key: "new",       label: "New",       empty: "Nothing new to review." },
     { key: "shortlist", label: "Shortlist", empty: "Shortlist a property to keep it here." },
     { key: "passed",    label: "Reviewed",  empty: "Properties you have reviewed show up here." },
+    { key: "sold",      label: "Sold",      empty: "Properties that sold show up here, at the price they sold for." },
   ];
   const BOARD_LIMIT = 10;
 
@@ -2970,7 +2972,7 @@
   // A property's stage. Older properties have no stage: saved ones start in
   // Shortlist, everything else in New. "saved" stays in step with Shortlist.
   function propertyStatus(p){
-    if (p.status === "new" || p.status === "shortlist" || p.status === "passed") return p.status;
+    if (p.status === "new" || p.status === "shortlist" || p.status === "passed" || p.status === "sold") return p.status;
     return p.saved ? "shortlist" : "new";
   }
   function setPropertyStatus(id, status){
@@ -2984,6 +2986,7 @@
   function boardTags(p){
     const t = String(p.neighborhood || "").toLowerCase();
     const tags = [];
+    if (p.status === "sold") tags.push("Sold");
     if (/pending/.test(t)) tags.push("Pending");
     if (/auction/.test(t)) tags.push("Auction");
     if ((p.downPaymentOverride !== null && p.downPaymentOverride !== undefined) || Object.keys(p.assumptionOverrides || {}).length > 0) tags.push("Customized");
@@ -2996,6 +2999,7 @@
     const move = (to, label) => `<button class="move-btn" data-id="${id}" data-to="${to}">${label}</button>`;
     const moves = col === "new" ? move("shortlist", "Shortlist") + move("passed", "Reviewed")
       : col === "shortlist" ? move("passed", "Reviewed") + move("new", "Back to New")
+      : col === "sold" ? move("passed", "Back to Reviewed")
       : move("new", "Restore");
     const tags = boardTags(p);
     return `
@@ -3028,7 +3032,7 @@
       </div>`;
   }
   function renderBoard(ctx, tab, list){
-    const groups = { new: [], shortlist: [], passed: [] };
+    const groups = { new: [], shortlist: [], passed: [], sold: [] };
     list.forEach(x => groups[propertyStatus(x.p)].push(x));
     const tabsHtml = BOARD_COLS.map(c => `<button type="button" role="tab" data-col="${c.key}" aria-selected="${boardActiveCol === c.key}" class="${boardActiveCol === c.key ? "active" : ""}">${c.label} <span class="ct">${groups[c.key].length}</span></button>`).join("");
     const colsHtml = BOARD_COLS.map(c => {
