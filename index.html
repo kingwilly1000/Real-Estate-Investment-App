@@ -451,6 +451,7 @@
     <div class="sync-bar">
       <button id="signInBtn" disabled>Loading sync&hellip;</button>
       <span class="sync-status" id="syncStatusText"></span>
+      <button type="button" id="exportDataBtn">Export Data</button>
       <div class="seg" id="themeToggle" role="group" aria-label="Theme">
         <button type="button" data-theme="auto">Auto</button>
         <button type="button" data-theme="light">Light</button>
@@ -1568,6 +1569,20 @@
       notes: notesTextarea.value,
     };
   }
+
+  const exportDataBtn = document.getElementById("exportDataBtn");
+  exportDataBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(buildCloudState(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `property-feed-export-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
 
   // Puts a raw Firestore document into the exact same shape buildCloudState()
   // produces for the local state, so the two can be compared with a plain
