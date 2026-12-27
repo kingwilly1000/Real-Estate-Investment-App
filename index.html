@@ -1131,6 +1131,10 @@
   // A single properties array holds both markets — each property carries a
   // .market field ("indy" | "fl"); older saved properties predate this
   // field and default to "indy" wherever it's read (see propertyMarket()).
+  // Photos live inside the synced data, and one Firestore document can hold
+  // at most 1 MiB, so photos are kept small (about 15 KB each).
+  const PHOTO_MAX_DIM = 360, PHOTO_QUALITY = 0.5, PHOTO_SHRINK_OVER = 25000;
+  let photoShrinkRunning = false;
   let properties = loadProperties();
   let assumptions = loadAssumptions();
   let floridaAssumptions = loadFloridaAssumptions();
@@ -1666,6 +1670,13 @@
     const state = buildCloudState();
     const json = JSON.stringify(state);
     if (json === lastSyncedSnapshot) return; // nothing actually changed
+    // Firestore rejects documents over 1 MiB, and the rejected write rolls the
+    // page back to the cloud copy, so say so instead of failing silently.
+    if (new Blob([json]).size > 1000000) {
+      syncStatusText.textContent = `Signed in as ${cloudUser.email} — Too much data to sync (remove some photos or old properties)`;
+      shrinkExistingPhotos();
+      return;
+    }
     lastSyncedSnapshot = json;
     syncStatusText.textContent = `Signed in as ${cloudUser.email} — Syncing…`;
     try {
@@ -1702,6 +1713,7 @@
     render("properties");
     render("florida");
     render("newconstruction");
+    shrinkExistingPhotos();
   }
 
   function attachCloudListener(user){
@@ -1790,6 +1802,7 @@
   render("properties");
   render("florida");
   render("newconstruction");
+  shrinkExistingPhotos();
 
   // ---------- Zip toggles (only zips actually in use, so this stays out of the way when empty) ----------
   // Indianapolis always shows its 8 curated target zips as quick filters
@@ -2334,6 +2347,36 @@
   let attachedShotPreviewDataUrl = null;
   let tesseractLoadPromise = null;
 
+  // Re-compresses photos saved at the older, larger size. Safe to call
+  // repeatedly: it only touches photos over the threshold and only keeps the
+  // result when it is clearly smaller.
+  async function shrinkExistingPhotos(){
+    if (photoShrinkRunning) return;
+    const big = properties.filter(p => p.photo && p.photo.length > PHOTO_SHRINK_OVER);
+    if (!big.length) return;
+    photoShrinkRunning = true;
+    let changed = 0;
+    for (const p of big) {
+      try {
+        const small = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const k = Math.min(1, PHOTO_MAX_DIM / Math.max(img.width, img.height));
+            const c = document.createElement("canvas");
+            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            resolve(c.toDataURL("image/jpeg", PHOTO_QUALITY));
+          };
+          img.onerror = reject;
+          img.src = p.photo;
+        });
+        if (small.length < p.photo.length * 0.8) { p.photo = small; changed++; }
+      } catch (e) { /* leave this photo as it is */ }
+    }
+    photoShrinkRunning = false;
+    if (changed) { saveProperties(); render("properties"); render("florida"); render("newconstruction"); }
+  }
+
   function resizeImageToDataUrl(file, maxDim, quality){
     return new Promise((resolve, reject) => {
       const objectUrl = URL.createObjectURL(file);
@@ -2363,7 +2406,7 @@
     shotOcrStatus.textContent = "";
     shotOcrStatus.classList.remove("error");
     try {
-      attachedShotPreviewDataUrl = await resizeImageToDataUrl(file, 480, 0.7);
+      attachedShotPreviewDataUrl = await resizeImageToDataUrl(file, PHOTO_MAX_DIM, PHOTO_QUALITY);
     } catch (err) {
       shotOcrStatus.textContent = err.message;
       shotOcrStatus.classList.add("error");
