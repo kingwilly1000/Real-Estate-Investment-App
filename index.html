@@ -69,7 +69,9 @@
     padding-bottom:calc(60px + env(safe-area-inset-bottom));}
   header .container{padding-top:0;padding-bottom:0;}
 
-  .top-tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--border);}
+  .top-tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+  .top-tabs::-webkit-scrollbar{display:none;}
+  .top-tab{white-space:nowrap;flex:0 0 auto;}
   .top-tab{background:none;border:none;border-radius:0;border-bottom:2px solid transparent;padding:9px 4px;margin-right:18px;
     color:var(--text-dim);font-size:14px;font-weight:500;}
   .top-tab:hover{background:none;color:var(--text);}
@@ -304,6 +306,9 @@
   .board-tabs .ct, .board-head .ct{font-size:12px;font-weight:500;color:var(--text-dim);}
   .board-tabs button.active .ct{color:var(--blue-fg);}
   .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:20px;align-items:start;}
+  .board.c4{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .sold-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:16px;align-items:start;}
+  .sold-intro{margin:16px 0 0;font-size:13.5px;color:var(--text-dim);line-height:1.5;}
   .board-col{background:var(--bg-alt);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0;}
   .board-col.drop{border-color:var(--accent);background:var(--blue-bg);}
   .board-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px;font-size:14px;font-weight:500;}
@@ -441,6 +446,7 @@
     <p>Track properties you're researching &middot; full underwriting auto-calculated</p>
     <div class="top-tabs" id="topTabs">
       <button class="top-tab active" data-tab="properties">Indianapolis</button>
+      <button class="top-tab" data-tab="indysold">Indianapolis (sold)</button>
       <button class="top-tab" data-tab="florida">Florida</button>
       <button class="top-tab" data-tab="newconstruction">New construction</button>
       <button class="top-tab" data-tab="notes">Notes</button>
@@ -490,6 +496,7 @@
         <button class="filter-btn" data-filter="strong">Strong buy</button>
         <button class="filter-btn" data-filter="worth">Worth a look</button>
         <button class="filter-btn" data-filter="saved">Saved</button>
+        <button class="filter-btn" data-filter="notactioned" title="Properties you have not saved, reviewed, or marked pending or sold">Not actioned</button>
         <button class="filter-btn" data-filter="new">Added today</button>
       </div>
     </div>
@@ -532,6 +539,10 @@
 
 </div>
 
+<div class="container" id="soldView" style="display:none;">
+  <div id="soldContent"></div>
+</div>
+
 <div class="container" id="floridaView" style="display:none;">
 
   <div class="stats-bar">
@@ -555,6 +566,7 @@
         <button class="filter-btn" data-filter="strong">Strong buy</button>
         <button class="filter-btn" data-filter="worth">Worth a look</button>
         <button class="filter-btn" data-filter="saved">Saved</button>
+        <button class="filter-btn" data-filter="notactioned" title="Properties you have not saved, reviewed, or marked pending or sold">Not actioned</button>
         <button class="filter-btn" data-filter="new">Added today</button>
       </div>
     </div>
@@ -620,6 +632,7 @@
         <button class="filter-btn" data-filter="strong">Strong buy</button>
         <button class="filter-btn" data-filter="worth">Worth a look</button>
         <button class="filter-btn" data-filter="saved">Saved</button>
+        <button class="filter-btn" data-filter="notactioned" title="Properties you have not saved, reviewed, or marked pending or sold">Not actioned</button>
         <button class="filter-btn" data-filter="new">Added today</button>
       </div>
     </div>
@@ -957,15 +970,18 @@
   "use strict";
 
   // ---------- Reference data (informational only — not used in scoring) ----------
+  // "grade" is the investment grade; "crime" is the CrimeGrade.org rating (a commercial
+  // web estimate, not an official figure). Where no overall letter was found, the
+  // sub-grades that were found are shown instead (viol = violent, prop = property).
   const ZIPS = [
-    { zip:"46219", name:"Irvington",              grade:"A"  },
-    { zip:"46237", name:"Perry Twp / S. Franklin", grade:"A+" },
-    { zip:"46259", name:"I-65 South Emerson",      grade:"A-" },
-    { zip:"46227", name:"Perry Township South",    grade:"B"  },
-    { zip:"46203", name:"Garfield Park",           grade:"B-" },
-    { zip:"46225", name:"SoBro",                   grade:"B-" },
-    { zip:"46217", name:"Perry Township West",     grade:"B-" },
-    { zip:"46107", name:"Beech Grove SW",          grade:"C+" },
+    { zip:"46219", name:"Irvington",              grade:"A",  crime:"D" },
+    { zip:"46237", name:"Perry Twp / S. Franklin", grade:"A+", crime:"viol A · prop B+" },
+    { zip:"46259", name:"I-65 South Emerson",      grade:"A-", crime:"A+" },
+    { zip:"46227", name:"Perry Township South",    grade:"B",  crime:"C" },
+    { zip:"46203", name:"Garfield Park",           grade:"B-", crime:"D" },
+    { zip:"46225", name:"SoBro",                   grade:"B-", crime:"theft D-" },
+    { zip:"46217", name:"Perry Township West",     grade:"B-", crime:"theft A" },
+    { zip:"46107", name:"Beech Grove SW",          grade:"C+", crime:"theft B+" },
   ];
   const ZIP_MAP = Object.fromEntries(ZIPS.map(z => [z.zip, z]));
 
@@ -1511,6 +1527,8 @@
   const floridaView = document.getElementById("floridaView");
   const ncView = document.getElementById("ncView");
   const notesView = document.getElementById("notesView");
+  const soldView = document.getElementById("soldView");
+  const soldContent = document.getElementById("soldContent");
   const notesTextarea = document.getElementById("notesTextarea");
   const notesStatus = document.getElementById("notesStatus");
 
@@ -1524,7 +1542,8 @@
     floridaView.style.display = activeTab === "florida" ? "block" : "none";
     ncView.style.display = activeTab === "newconstruction" ? "block" : "none";
     notesView.style.display = activeTab === "notes" ? "block" : "none";
-    propertiesActionBar.style.display = activeTab === "notes" ? "none" : "flex";
+    soldView.style.display = activeTab === "indysold" ? "block" : "none";
+    propertiesActionBar.style.display = (activeTab === "notes" || activeTab === "indysold") ? "none" : "flex";
     if (activeTab === "notes") notesTextarea.focus();
   });
 
@@ -1835,8 +1854,8 @@
       const meta = ctx.market === "indy" ? ZIP_MAP[zip] : null;
       const btn = document.createElement("button");
       btn.className = "zip-toggle" + (hz.has(zip) ? "" : " active");
-      btn.innerHTML = `${zip}${meta ? `<span class="zip-name"> &middot; ${meta.name}</span> <span class="grade">(${meta.grade})</span>` : ""}`;
-      btn.title = meta ? `${zip} — ${meta.name} (Grade ${meta.grade})` : zip;
+      btn.innerHTML = `${zip}${meta ? `<span class="zip-name"> &middot; ${meta.name}</span> <span class="grade">(${meta.grade})</span> <span class="grade crime">Crime ${meta.crime}</span>` : ""}`;
+      btn.title = meta ? `${zip} — ${meta.name} (Grade ${meta.grade}). Crime rating ${meta.crime} (CrimeGrade.org estimate)` : zip;
       btn.addEventListener("click", () => {
         const set = ctx.getHiddenZips();
         if (set.has(zip)) set.delete(zip); else set.add(zip);
@@ -2013,7 +2032,7 @@
   ZIPS.forEach(z => {
     const opt = document.createElement("option");
     opt.value = z.zip;
-    opt.textContent = `${z.zip} — ${z.name} (${z.grade})`;
+    opt.textContent = `${z.zip} — ${z.name} (${z.grade}) · Crime ${z.crime}`;
     pZipDatalist.appendChild(opt);
   });
   pZipSelect.addEventListener("input", () => {
@@ -2940,6 +2959,7 @@
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
     return properties.filter(p => {
       if (propertyMarket(p) !== ctx.market) return false;
+      if (ctx.market === "indy" && propertyStatus(p) === "sold") return false; // sold Indianapolis listings live on their own tab
       if (hz.has(p.zip)) return false;
       if (search) {
         const haystack = [p.address, p.city, p.zip, p.neighborhood].filter(Boolean).join(" ").toLowerCase();
@@ -2949,6 +2969,8 @@
       if (filter === "strong" && d.verdictKey !== "strong") return false;
       if (filter === "worth" && d.simpleCashFlow <= 100) return false;
       if (filter === "saved" && !p.saved) return false;
+      // Not actioned: still in New. Not saved, reviewed, pending or sold.
+      if (filter === "notactioned" && propertyStatus(p) !== "new") return false;
       if (filter === "new" && p.createdAt < oneDayAgo) return false;
       return true;
     });
@@ -3038,8 +3060,11 @@
   function renderBoard(ctx, tab, list){
     const groups = { new: [], shortlist: [], passed: [], pending: [], sold: [] };
     list.forEach(x => groups[propertyStatus(x.p)].push(x));
-    const tabsHtml = BOARD_COLS.map(c => `<button type="button" role="tab" data-col="${c.key}" aria-selected="${boardActiveCol === c.key}" class="${boardActiveCol === c.key ? "active" : ""}">${c.label} <span class="ct">${groups[c.key].length}</span></button>`).join("");
-    const colsHtml = BOARD_COLS.map(c => {
+    // Indianapolis sold properties have their own tab, so that board has no Sold column.
+    const cols = ctx.market === "indy" ? BOARD_COLS.filter(c => c.key !== "sold") : BOARD_COLS;
+    if (!cols.some(c => c.key === boardActiveCol)) boardActiveCol = "new";
+    const tabsHtml = cols.map(c => `<button type="button" role="tab" data-col="${c.key}" aria-selected="${boardActiveCol === c.key}" class="${boardActiveCol === c.key ? "active" : ""}">${c.label} <span class="ct">${groups[c.key].length}</span></button>`).join("");
+    const colsHtml = cols.map(c => {
       const items = groups[c.key];
       const expanded = boardExpanded.has(tab + ":" + c.key);
       const shown = expanded ? items : items.slice(0, BOARD_LIMIT);
@@ -3047,7 +3072,7 @@
       const more = items.length > BOARD_LIMIT ? `<button type="button" class="board-more" data-col="${c.key}">${expanded ? "Show fewer" : "Show all " + items.length}</button>` : "";
       return `<section class="board-col" data-col="${c.key}" aria-label="${c.label}"><div class="board-head"><span>${c.label}</span><span class="board-head-r">${c.key === "new" && items.length ? `<button type="button" class="board-all" title="Move every property in this column to Reviewed">Move all to Reviewed</button>` : ""}<span class="ct">${items.length}</span></span></div><div class="board-body">${body}</div>${more}</section>`;
     }).join("");
-    ctx.content.innerHTML = `<div class="board-tabs" role="tablist" aria-label="Stage">${tabsHtml}</div><div class="board" id="grid-${tab}" data-active="${boardActiveCol}">${colsHtml}</div>`;
+    ctx.content.innerHTML = `<div class="board-tabs" role="tablist" aria-label="Stage">${tabsHtml}</div><div class="board${cols.length === 4 ? " c4" : ""}" id="grid-${tab}" data-active="${boardActiveCol}">${colsHtml}</div>`;
     const board = document.getElementById(`grid-${tab}`);
 
     ctx.content.querySelectorAll(".board-tabs button").forEach(b => b.addEventListener("click", () => {
@@ -3106,11 +3131,51 @@
     });
   }
 
+  // The "Indianapolis (sold)" tab: every Indianapolis property marked Sold, at the
+  // price it sold for, so you can see the cash flow you would have had.
+  function renderSold(){
+    const a = assumptionsForMarket("indy");
+    const rows = properties
+      .filter(p => propertyMarket(p) === "indy" && propertyStatus(p) === "sold")
+      .map(p => ({ p, d: computeDeal(p, a) }))
+      .sort((x, y) => y.d.simpleCashFlow - x.d.simpleCashFlow);
+    if (!rows.length) {
+      soldContent.innerHTML = `<div class="empty-state">No sold Indianapolis properties yet.<br>Mark a property Sold (on a card, or by dragging it) and it moves here automatically.</div>`;
+      return;
+    }
+    const n = rows.length;
+    const avg = f => rows.reduce((s, r) => s + f(r.d), 0) / n;
+    const hit = rows.filter(r => r.d.simpleCashFlow >= 200).length;
+    soldContent.innerHTML = `
+      <div class="stats-bar">
+        <div class="stat"><div class="num">${n}</div><div class="label">Sold</div></div>
+        <div class="stat"><div class="num">${fmtMoney(avg(d => d.simpleCashFlow))}</div><div class="label">Avg simple CF</div></div>
+        <div class="stat"><div class="num">${fmtMoney(avg(d => d.monthlyCashFlow))}</div><div class="label">Avg all-in CF</div></div>
+        <div class="stat"><div class="num">${hit}</div><div class="label">Cleared $200 simple</div></div>
+      </div>
+      <p class="sold-intro">Properties that sold, shown at their sale price (when known). Cash flow is what you would have had if you had bought at that price. Best simple cash flow first.</p>
+      <div class="sold-grid">${rows.map(({ p, d }) => boardCardHtml(p, d, tabCtx("properties"), "sold")).join("")}</div>`;
+    soldContent.querySelectorAll(".bcard").forEach(c => { c.draggable = false; c.removeAttribute("title"); });
+    soldContent.querySelectorAll(".details-btn").forEach(btn => btn.addEventListener("click", () => {
+      const p = properties.find(x => x.id === btn.dataset.id);
+      if (p) openDetailsModal(p);
+    }));
+    soldContent.querySelectorAll(".edit-btn").forEach(btn => btn.addEventListener("click", () => {
+      const p = properties.find(x => x.id === btn.dataset.id);
+      if (p) openPropModal(p, "properties");
+    }));
+    soldContent.querySelectorAll(".delete-btn").forEach(btn => btn.addEventListener("click", () => {
+      if (confirm("Remove this property from your tracker?")) deleteProperty(btn.dataset.id, "properties");
+    }));
+    soldContent.querySelectorAll(".move-btn").forEach(btn => btn.addEventListener("click", () => setPropertyStatus(btn.dataset.id, btn.dataset.to)));
+  }
+
   function render(tab){
     const ctx = tabCtx(tab);
+    if (tab === "properties") renderSold();
     updateStats(tab);
     const list = getSorted(tab, getFiltered(tab));
-    const ownCount = properties.filter(p => propertyMarket(p) === ctx.market).length;
+    const ownCount = properties.filter(p => propertyMarket(p) === ctx.market && !(ctx.market === "indy" && propertyStatus(p) === "sold")).length;
     const marketLabel = MARKETS[ctx.market].label;
 
     if (ownCount === 0) {
@@ -3152,7 +3217,7 @@
         <div class="badges">
           ${isNew ? '<span class="badge new">New</span>' : ''}
           ${((p.downPaymentOverride !== null && p.downPaymentOverride !== undefined) || Object.keys(p.assumptionOverrides || {}).length > 0) ? '<span class="badge custom">Customized</span>' : ''}
-          <span class="badge zip">${p.zip}${meta ? " &middot; " + meta.grade : ""}</span>
+          <span class="badge zip" title="${meta ? "Crime rating " + meta.crime + " (CrimeGrade.org estimate)" : ""}">${p.zip}${meta ? " &middot; " + meta.grade + " &middot; Crime " + meta.crime : ""}</span>
           ${p.beds ? `<span class="badge zip">${p.beds} bd</span>` : ''}
         </div>
 
@@ -3230,7 +3295,7 @@
     const ctx = tabCtx(tab);
     const hz = ctx.getHiddenZips();
     const a = assumptionsForMarket(ctx.market);
-    const visible = properties.filter(p => propertyMarket(p) === ctx.market && !hz.has(p.zip)).map(p => ({ p, d: computeDeal(p, a) }));
+    const visible = properties.filter(p => propertyMarket(p) === ctx.market && !hz.has(p.zip) && !(ctx.market === "indy" && propertyStatus(p) === "sold")).map(p => ({ p, d: computeDeal(p, a) }));
     const total = visible.length;
     const strong = visible.filter(x => x.d.verdictKey === "strong").length;
     const avgCF = total ? visible.reduce((s,x) => s + x.d.monthlyCashFlow, 0) / total : 0;
